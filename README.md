@@ -4,9 +4,8 @@ A versioned template for agent-driven software development with Claude Code.
 
 Every project that uses it gets the same setup: one check command, hooks that block
 merges and force-pushes, four agent roles (architect, tester, developer, reviewer),
-five skills, and a task loop with hard limits. A later version adds PR risk labels.
-Each project keeps three things of its own: its charter, its `AGENTS.md` and its check
-commands.
+five skills, a task loop with hard limits, and PR risk labels. Each project keeps
+three things of its own: its charter, its `AGENTS.md` and its check commands.
 
 It's a template you copy, not a Claude Code plugin, because plugins ignore the hook
 and permission settings in agent files.
@@ -21,6 +20,10 @@ template/shared/           replaced on every upgrade; edits in a project are cau
   scripts/factory/loop.sh    one task: tester -> developer (up to 8 tries) -> reviewer -> PR
   scripts/factory/task-status.sh   where each task stands, read from git
   scripts/factory/prove-test.sh    proves a test fails without the fix
+  scripts/factory/risk.sh    labels a change risk:high / medium / low
+  scripts/factory/as-app.sh  runs a command as a GitHub App (the builder)
+  scripts/factory/bootstrap-github.sh   creates the labels, prints ruleset steps
+  .github/workflows/factory-risk.yml    reruns risk.sh from main on every PR
   .claude/agents/            architect, tester, developer, reviewer
   .claude/skills/            spec, task breakdown, test-first, review, debugging
   .claude/settings.json      wires the hooks; asks before agents' rule files change
@@ -110,6 +113,58 @@ Before the first run:
   App exists.
 - Override a role's model with `FACTORY_MODEL_<ROLE>`, for example
   `FACTORY_MODEL_DEVELOPER=sonnet`.
+
+## PR risk labels
+
+Every PR gets two labels: how risky it is, and who merges it. `risk.sh` decides from
+the files and the size, and `factory-risk.yml` reruns it on every PR using the script
+and charter on `main`, never the PR's own copy.
+
+| Labels | When | Who merges |
+|---|---|---|
+| `risk:high` `needs-human` | a factory rule file or a charter `PROTECTED` path changed, an existing test changed or was deleted, or more than `HIGH_RISK_LINES` (400) lines | you, after a careful read |
+| `risk:medium` `needs-human` | anything else: code, dependencies, binaries | you |
+| `risk:low` `agent-merge` | only docs, comments, whitespace or new tests, at most `LOW_RISK_LINES` (100), and a `verdict: approve` from the reviewer | an agent, but only once the charter sets `AGENT_MERGE: on` |
+
+The reviewer may raise the level in its verdict, never lower it. While you merge
+everything (`AGENT_MERGE: off`), the labels are a record: note whether you agree with
+each one. The reviewer's approval is read from the PR body, which the PR's author can
+edit, so it is good enough for labels but not for merging. Agent merging (the guide's
+step 11) needs the reviewer app's `agent-review` check instead.
+
+Set up once per project:
+
+```bash
+scripts/factory/bootstrap-github.sh            # what it would do
+scripts/factory/bootstrap-github.sh --apply    # create the five labels
+```
+
+It prints the ruleset changes to make yourself, such as requiring the `risk` check.
+
+## Agent GitHub identities
+
+Agents never use your login. The loop pushes and opens PRs through
+`scripts/factory/as-app.sh builder`, a GitHub App you create once:
+
+1. GitHub > Settings > Developer settings > GitHub Apps > New GitHub App. Homepage: the
+   repo's URL. Untick "Active" under webhooks. "Only on this account".
+2. Permissions: Contents read and write, Pull requests read and write, everything
+   else "No access". **Never Workflows or Administration**: without Workflows the app
+   can't edit the CI that judges its work.
+3. Create it, copy the client ID, add a private key (it downloads a `.pem`), then
+   "Install App" on the repos it works on. The number at the end of the install page's
+   address is the installation ID.
+4. Save `~/.config/agent-apps/builder.pem` and `~/.config/agent-apps/builder.env` with
+   `CLIENT_ID=...` and `INSTALL_ID=...`, and `chmod 600` both. Optionally add
+   `GIT_NAME=<app>[bot]` and `GIT_EMAIL=<id>+<app>[bot]@users.noreply.github.com` (the
+   ID comes from `gh api "/users/<app>[bot]" --jq .id`) so agent commits show the app.
+
+Until it exists, the loop pushes and opens PRs as you, and you can't approve your own
+PRs, so keep the ruleset at 0 required approvals. Once it exists, require 1 approval
+from code owners; `.github/CODEOWNERS` makes that you.
+
+Keep your own `gh` login and SSH key away from unattended agents: run them in a
+container that has neither, and keep the app keys out of it too.
 
 ## What the hooks are, and aren't
 

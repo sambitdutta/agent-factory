@@ -1,0 +1,64 @@
+# Labels every PR by risk: risk:high / risk:medium / risk:low, plus needs-human or
+# agent-merge. Make the "risk" job a required check in the "Protect main" ruleset.
+#
+# Safety: pull_request_target runs this file and scripts/factory/risk.sh as they are
+# on the base branch, so a PR can't change the rules that judge it. The PR's commits
+# are fetched only to read their diff; nothing from the PR is checked out or run.
+name: factory-risk
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: factory-risk-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  risk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the base branch (the rules), not the PR
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          fetch-depth: 0
+
+      - name: Fetch the PR's commits to read their diff
+        env:
+          PR: ${{ github.event.pull_request.number }}
+        run: git fetch --no-tags --quiet origin "+refs/pull/${PR}/head:refs/factory/pr-head"
+
+      - name: Decide the risk
+        id: risk
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+        run: |
+          out=$(scripts/factory/risk.sh "$BASE" "$HEAD" --reviewer-text "$BODY")
+          echo "$out"
+          echo "labels=$(printf '%s\n' "$out" | sed -n 's/^LABELS: //p')" >> "$GITHUB_OUTPUT"
+          {
+            echo "### Risk"
+            echo
+            printf '%s\n' "$out" | sed 's/^/    /'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set the labels
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          LABELS: ${{ steps.risk.outputs.labels }}
+        run: |
+          keep=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --jq '.[].name' \
+            | grep -vxE 'risk:(high|medium|low)|needs-human|agent-merge' || true)
+          # shellcheck disable=SC2086  # LABELS is a space-separated list on purpose
+          { printf '%s\n' "$keep"; printf '%s\n' $LABELS; } | grep -v '^$' \
+            | jq -R . | jq -cs '{labels: .}' \
+            | gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --input - > /dev/null
+          echo "labels: $LABELS"
