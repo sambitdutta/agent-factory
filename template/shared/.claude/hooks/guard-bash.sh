@@ -128,13 +128,24 @@ if has "$C" "${W}gh api${E}"; then
 fi
 
 # --- the factory's rule files, through the shell ---------------------------------------
-# Drop redirects that write nowhere, so "ls .claude 2>/dev/null" isn't taken for a write.
-S=$(printf '%s' "$C" | sed -E 's/[0-9]*>&[0-9-]+//g; s/[0-9&]*>>? *\/dev\/null//g')
+# Looked at one command of a chain at a time: a redirect into a rule file, or a writing
+# command (cp, rm, sed -i, git checkout, ...) that names one. Running a rule file, such
+# as scripts/factory/prove-test.sh, is fine.
 rules='\.claude/|\.factory/|\.github/|AGENTS\.md|CLAUDE\.md|docs/factory/(CHARTER|DECISIONS)\.md|scripts/check\.sh|scripts/factory/'
-writes=">|${W}(tee|mv|cp|rm|rmdir|truncate|ln|chmod|chown|install|touch|dd|patch|unzip|tar)${E}|${W}(sed|perl|ruby)( [^;&|]*)? -[a-zA-Z]*i|${W}git( -[Cc] [^ ]+)* (rm|mv|checkout|restore|apply|stash|reset|am|cherry-pick|revert)${E}"
-if has "$S" "$rules" && has "$S" "$writes"; then
+writers="${W}(tee|mv|cp|rm|rmdir|truncate|ln|chmod|chown|install|touch|dd|patch|unzip|tar)${E}|${W}(sed|perl|ruby)( [^;&|]*)? -[a-zA-Z]*i|${W}git( -[Cc] [^ ]+)* (rm|mv|checkout|restore|apply|stash|reset|am|cherry-pick|revert)${E}"
+writes_rule_file() { # SEGMENT
+  local seg rest
+  # Drop redirects that write nowhere, so "ls .claude 2>/dev/null" isn't a write.
+  seg=$(printf '%s' "$1" | sed -E 's/[0-9]*>&[0-9-]+//g; s/[0-9&]*>>? *\/dev\/null//g')
+  has "$seg" ">>? *[\"']?[^ ;&|\"']*(${rules})" && return 0
+  has "$seg" "$writers" || return 1
+  rest=$(printf '%s' "$seg" | sed -E 's/^ *[^ ]+//')   # not the program being run
+  has "$rest" "$rules"
+}
+while IFS= read -r seg; do
+  writes_rule_file "$seg" || continue
   if [ -n "$ROLE" ]; then block "agents don't edit the factory's rule files (${ROLE})"; fi
   ask "this command may change the factory's rule files"
-fi
+done < <(printf '%s\n' "$C" | awk '{ gsub(/\|\||&&|;|\|/, "\n"); print }')
 
 exit 0
