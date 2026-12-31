@@ -1,0 +1,1 @@
+../template/shared/scripts/check.sh

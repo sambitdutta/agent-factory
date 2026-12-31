@@ -1,0 +1,3 @@
+# Only your approval counts. With "Require review from code owners" on in the
+# "Protect main" ruleset, no PR merges without it.
+* @{{OWNER}}
