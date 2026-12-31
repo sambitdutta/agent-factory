@@ -62,7 +62,8 @@ TMP=$(mktemp -d "${TMPDIR:-/tmp}/task-status.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT
 
 # Tasks, in file order: id <TAB> title <TAB> needs <TAB> files
-awk -v re="^(${TASK_ID})$" '
+RE="^(${TASK_ID})$" awk '
+  BEGIN { re = ENVIRON["RE"] }
   function flush() { if (id != "") printf "%s\t%s\t%s\t%s\n", id, title, needs, files }
   /^#{1,3} / {
     flush(); id = ""; title = ""; needs = ""; files = ""
@@ -78,7 +79,8 @@ awk -v re="^(${TASK_ID})$" '
   END { flush() }' "$TASK_FILE" > "$TMP/tasks"
 
 # Done: subjects on the main branch that start with "<ID>: ".
-git log "$MAIN" --format=%s 2>/dev/null | awk -v re="^(${TASK_ID})$" '
+git log "$MAIN" --format=%s 2>/dev/null | RE="^(${TASK_ID})$" awk '
+  BEGIN { re = ENVIRON["RE"] }
   { p = index($0, ": "); if (p > 1) { id = substr($0, 1, p - 1); if (id ~ re) print id } }' \
   | sort -u > "$TMP/done"
 
@@ -95,7 +97,7 @@ files_of() { printf '%s\n' "$1" | grep -oE '`[^`]+`' | tr -d '`'; }
 
 state_of() { # ID NEEDS -> prints "state [detail]"
   local id=$1 needs=$2 dep missing="" deps
-  if is_in "$id" "$TMP/done"; then echo done; return; fi
+  if is_in "$id" "$TMP/done"; then echo "done"; return; fi
   if is_in "$id" "$TMP/branches"; then
     if git cat-file -e "$(branch_of "$id"):docs/factory/blocked/$id.md" 2>/dev/null; then echo blocked
     else echo taken; fi

@@ -47,7 +47,7 @@ assert_eq "$(status --next)" T1.1 "next is the first ready task"
 
 it "a commit on main whose subject starts with the ID marks it done"
 git -C "$P" commit -q --allow-empty -m "T1.1: first (#3)"
-assert_eq "$(state T1.1)" done "done"
+assert_eq "$(state T1.1)" "done" "done"
 assert_eq "$(state T1.2)" ready "its dependant is ready"
 
 it "a mention in a commit body or another subject doesn't count"

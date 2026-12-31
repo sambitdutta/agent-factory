@@ -340,6 +340,6 @@ if [ "$LOCAL" -eq 1 ]; then
   exit 0
 fi
 as_builder git -C "$WT" push -q origin "task/$TASK" || die "push failed; the work is on task/$TASK in $WT"
-pr_body done | as_builder gh pr create --base "$DEFAULT_BRANCH" --head "task/$TASK" \
+pr_body "done" | as_builder gh pr create --base "$DEFAULT_BRANCH" --head "task/$TASK" \
   --title "$TASK: $TITLE" --body-file - || die "gh pr create failed; the branch is pushed"
 exit 0
