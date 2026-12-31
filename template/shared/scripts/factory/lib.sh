@@ -76,9 +76,9 @@ charter_number() {
 # '*' and '**' both match across folders; a leading '**/' also matches at the top level.
 path_matches() {
   local path=$1 g; shift
+  # shellcheck disable=SC2053  # the right side of == is a pattern on purpose
   for g in "$@"; do
     [ -n "$g" ] || continue
-    # shellcheck disable=SC2053  # the right side is a pattern on purpose
     [[ $path == $g ]] && return 0
     case "$g" in
       '**/'*) [[ $path == ${g#\*\*/} ]] && return 0 ;;
