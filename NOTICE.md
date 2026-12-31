@@ -5,9 +5,10 @@ MIT-licensed projects by Addy Osmani:
 
 | Source | Commit | Used for |
 |---|---|---|
-| [addyosmani/factory](https://github.com/addyosmani/factory) | `8af1165` | `.claude/hooks/guard-bash.sh` (from `block-merge.sh`), the design of `scripts/check.sh` (from `gates.sh`), and the charter and decisions starters |
+| [addyosmani/factory](https://github.com/addyosmani/factory) | `8af1165` | `.claude/hooks/guard-bash.sh` (from `block-merge.sh`), the design of `scripts/check.sh` (from `gates.sh`), the charter and decisions starters, `scripts/factory/prove-test.sh` (unchanged), and the reviewer's procedure (from `factory-verifier.md`) |
+| [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills) | `abeb209` | `.claude/skills/`: `spec-driven-development`, `planning-and-task-breakdown`, `test-driven-development`, `code-review-and-quality`, `debugging-and-error-recovery`, unchanged with their reference files |
 
-Their license:
+Their license (the same MIT text for both; agent-skills says "Copyright (c) 2025 Addy Osmani"):
 
 ```
 MIT License

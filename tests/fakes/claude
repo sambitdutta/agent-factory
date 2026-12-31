@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# A stand-in for "claude -p" in tests. It runs $FAKE_DIR/<role>.sh in the current
+# directory, records the prompt in $FAKE_DIR/<role>.prompts, and prints the JSON that
+# "claude -p --output-format json" prints. Cost per call: $FAKE_COST (default 0.5).
+set -uo pipefail
+role="" prompt=""
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --agent) role=$2; shift 2 ;;
+    --model|--permission-mode|--max-budget-usd|--output-format) shift 2 ;;
+    -p|--no-session-persistence) shift ;;
+    *) prompt=$1; shift ;;
+  esac
+done
+[ -n "$role" ] || { echo "fake claude: no --agent" >&2; exit 2; }
+printf '%s\n----\n' "$prompt" >> "$FAKE_DIR/$role.prompts"
+echo "$FACTORY_ROLE" >> "$FAKE_DIR/roles.seen"
+result=$(bash "$FAKE_DIR/$role.sh" 2>&1)
+jq -cn --arg r "$result" --argjson c "${FAKE_COST:-0.5}" '{type: "result", result: $r, total_cost_usd: $c}'
