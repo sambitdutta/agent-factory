@@ -117,7 +117,12 @@ BUDGET_USD_PER_TASK: 10    # model spend per task, all roles together
 MAX_PRS_WAITING: 3         # start no task while more PRs than this wait for you
 HIGH_RISK_LINES: 400       # a PR over this is risk:high; split it
 LOW_RISK_LINES: 100        # a risk:low PR is at most this long
+AGENT_PERMISSION_MODE: auto  # Claude Code permission mode for the loop's headless sessions
 ```
+
+`auto` lets a classifier approve each action an agent takes. `dontAsk` is stricter:
+agents may run only what `.claude/settings.json` allows. Hooks and deny rules apply in
+every mode.
 
 ## 7. Who merges
 

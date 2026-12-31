@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# A stand-in for gh in tests. "pr list" prints $FAKE_PRS (the --jq result);
+# "pr create" and "label create" record their arguments (and the PR body) in
+# $FAKE_DIR/gh.log; "repo view" prints a repository name.
+set -uo pipefail
+case "$1 ${2:-}" in
+  "pr list") echo "${FAKE_PRS:-0}" ;;
+  "pr create")
+    { echo "ARGS: $*"; cat; echo "----"; } >> "$FAKE_DIR/gh.log"
+    echo "https://github.com/example/repo/pull/1"
+    ;;
+  "label create") echo "ARGS: $*" >> "$FAKE_DIR/gh.log" ;;
+  "repo view") echo "example/repo" ;;
+  *) echo "fake gh: unsupported: $*" >&2; exit 2 ;;
+esac
