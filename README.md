@@ -120,6 +120,11 @@ Every PR gets two labels: how risky it is, and who merges it. `risk.sh` decides 
 the files and the size, and `factory-risk.yml` reruns it on every PR using the script
 and charter on `main`, never the PR's own copy.
 
+The workflow file itself runs from the PR (GitHub blocks `pull_request_target` in
+public repositories by default), so a PR that edits it could skip the labels. That's
+safe only because agents' GitHub Apps never get the Workflows permission; keep it that
+way. PRs from forks get the risk summary but no labels.
+
 | Labels | When | Who merges |
 |---|---|---|
 | `risk:high` `needs-human` | a factory rule file or a charter `PROTECTED` path changed, an existing test changed or was deleted, or more than `HIGH_RISK_LINES` (400) lines | you, after a careful read |
