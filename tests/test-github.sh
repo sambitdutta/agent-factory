@@ -63,7 +63,11 @@ assert_contains "$out" "Require review from Code Owners" "prints the ruleset ste
 
 it "factory-risk.yml runs the base branch's script and never checks out the PR"
 w="$REPO/template/shared/.github/workflows/factory-risk.yml"
-assert_contains "$(cat "$w")" "pull_request_target" "runs from the base branch"
+assert_contains "$(cat "$w")" "
+  pull_request:
+    types:" "runs on pull_request"
+assert_not_contains "$(grep -v '^#' "$w")" "pull_request_target" "not pull_request_target: GitHub blocks it in public repos"
+assert_contains "$(cat "$w")" "if: github.event.pull_request.head.repo.full_name == github.repository" "labels only same-repo PRs (forks get a read-only token)"
 assert_contains "$(cat "$w")" "ref: \${{ github.event.pull_request.base.sha }}" "checks out the base"
 assert_not_contains "$(cat "$w")" "head.ref" "never checks out the PR's branch"
 assert_contains "$(cat "$w")" "BODY: \${{ github.event.pull_request.body }}" "untrusted text goes through env, not the script"

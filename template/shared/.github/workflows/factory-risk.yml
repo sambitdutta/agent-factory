@@ -1,13 +1,21 @@
 # Labels every PR by risk: risk:high / risk:medium / risk:low, plus needs-human or
 # agent-merge. Make the "risk" job a required check in the "Protect main" ruleset.
 #
-# Safety: pull_request_target runs this file and scripts/factory/risk.sh as they are
-# on the base branch, so a PR can't change the rules that judge it. The PR's commits
-# are fetched only to read their diff; nothing from the PR is checked out or run.
+# Safety: the rules, scripts/factory/risk.sh and the charter, are checked out from the
+# base branch, so a PR can't change the rules that judge it. The PR's commits are
+# fetched only to read their diff; nothing from the PR is checked out or run.
+#
+# This file itself comes from the PR (a pull_request workflow runs the PR's copy), so
+# a PR that edits it could skip the labels. That's why agents' GitHub Apps never get
+# the Workflows permission: only you can push a change here, and risk.sh labels any
+# change under .github/ risk:high. (pull_request_target would run main's copy, but
+# GitHub blocks it in public repositories by default, and it needs more care.)
+#
+# PRs from forks get a read-only token: they get the risk summary but no labels.
 name: factory-risk
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited, ready_for_review]
 
 permissions:
@@ -50,6 +58,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Set the labels
+        if: github.event.pull_request.head.repo.full_name == github.repository
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -62,3 +71,7 @@ jobs:
             | jq -R . | jq -cs '{labels: .}' \
             | gh api -X PUT "repos/$GITHUB_REPOSITORY/issues/$PR/labels" --input - > /dev/null
           echo "labels: $LABELS"
+
+      - name: No labels on PRs from forks
+        if: github.event.pull_request.head.repo.full_name != github.repository
+        run: echo "::notice::PR from a fork; its token is read-only, so no labels were set. Risk is in the summary."

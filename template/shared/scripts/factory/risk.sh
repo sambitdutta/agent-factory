@@ -14,7 +14,8 @@
 #   medium  everything else, including dependency files, new code and binary files
 #
 # The reviewer may raise the level ("risk: high" in its verdict) but never lower it.
-# GitHub runs this from the base branch on every PR, so a PR can't change its own rules.
+# factory-risk.yml runs main's copy of this script on every PR, so a PR can't change
+# its own rules.
 # It only reads the diff; it never runs the change.
 
 set -uo pipefail
